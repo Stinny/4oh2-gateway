@@ -5,6 +5,7 @@ export type { PaymentPayload, PaymentRequirements, Network };
 export interface VerifyResult {
   isValid: boolean;
   invalidReason?: string;
+  invalidMessage?: string;
   payer?: string;
 }
 
@@ -14,6 +15,7 @@ export interface SettleResult {
   network: Network;
   payer?: string;
   errorReason?: string;
+  errorMessage?: string;
 }
 
 export interface Facilitator {

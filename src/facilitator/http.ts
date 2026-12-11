@@ -18,6 +18,7 @@ class HttpFacilitator implements Facilitator {
     return {
       isValid: r.isValid,
       invalidReason: r.invalidReason,
+      invalidMessage: r.invalidMessage,
       payer: r.payer,
     };
   }
@@ -33,6 +34,7 @@ class HttpFacilitator implements Facilitator {
       network: r.network,
       payer: r.payer,
       errorReason: r.errorReason,
+      errorMessage: r.errorMessage,
     };
   }
 }

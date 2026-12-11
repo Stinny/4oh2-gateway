@@ -12,7 +12,10 @@ import { findEndpoint } from "../db/endpoints.js";
 import { assertSafeUrl, SSRFError } from "./ssrf.js";
 import { config } from "../config.js";
 
-const BASE_SEPOLIA_USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const USDC_BY_NETWORK: Record<string, string> = {
+  "eip155:84532": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // Base Sepolia
+  "eip155:8453":  "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", // Base Mainnet
+};
 
 const facilitator = createFacilitator();
 
@@ -21,7 +24,7 @@ function buildRequirements(endpoint: Endpoint): PaymentRequirements {
     scheme: "exact",
     network: endpoint.network,
     amount: endpoint.priceUsdc,
-    asset: BASE_SEPOLIA_USDC,
+    asset: USDC_BY_NETWORK[endpoint.network]!,
     payTo: endpoint.payTo,
     maxTimeoutSeconds: 60,
     extra: { name: "USDC", version: "2" },
@@ -53,6 +56,10 @@ export async function gatewayHandler(c: Context): Promise<Response> {
   const method = c.req.method.toUpperCase();
   if (!endpoint.methods.includes(method)) {
     return c.json({ error: `Method ${method} not allowed for this endpoint` }, 405);
+  }
+
+  if (!USDC_BY_NETWORK[endpoint.network]) {
+    return c.json({ error: `Unsupported network: ${endpoint.network}` }, 400);
   }
 
   const paymentSig = c.req.header("payment-signature");
@@ -88,6 +95,7 @@ export async function gatewayHandler(c: Context): Promise<Response> {
   }
 
   if (!verifyResult.isValid) {
+    console.log({ event: "payment_verify_failed", endpointId: id, invalidReason: verifyResult.invalidReason, invalidMessage: verifyResult.invalidMessage });
     const encoded = encodePaymentRequiredHeader(
       buildPaymentRequired(endpoint, c.req.url, verifyResult.invalidReason ?? "Invalid payment")
     );
@@ -158,7 +166,8 @@ export async function gatewayHandler(c: Context): Promise<Response> {
       headers: forwardHeaders,
       body: method !== "GET" && method !== "HEAD" ? c.req.raw.body : undefined,
       signal: controller.signal,
-    });
+      duplex: "half",
+    } as RequestInit & { duplex: string });
   } catch (err) {
     clearTimeout(timer);
     const errorReason = controller.signal.aborted ? "origin_timeout" : "origin_unreachable";
@@ -223,6 +232,7 @@ export async function gatewayHandler(c: Context): Promise<Response> {
   }
 
   if (!settleResult.success) {
+    console.log({ event: "payment_settle_failed", endpointId: id, errorReason: settleResult.errorReason, errorMessage: settleResult.errorMessage });
     await updateAttempt(payerAddress, nonce, {
       status: "failed",
       failedAt: new Date(),

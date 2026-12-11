@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import { connect, disconnect } from "./db/client.js";
 import { ensureIndexes as ensureEndpointIndexes } from "./db/endpoints.js";
@@ -8,6 +9,15 @@ import { adminApp } from "./admin/app.js";
 import { config } from "./config.js";
 
 const app = new Hono();
+
+app.use(
+  "/*",
+  cors({
+    origin: "*",
+    allowHeaders: ["content-type", "PAYMENT-SIGNATURE", "x-admin-api-key"],
+    exposeHeaders: ["PAYMENT-REQUIRED", "PAYMENT-RESPONSE"],
+  })
+);
 
 app.route("/", gatewayApp);
 app.route("/admin", adminApp);
